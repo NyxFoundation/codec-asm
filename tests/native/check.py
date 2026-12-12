@@ -48,11 +48,9 @@ output:
 """
 
 
-CODEGEN = ROOT / ".lake/packages/crypto-asm/.lake/build/bin/crypto-asm-codegen"
-if not CODEGEN.exists():
-    CODEGEN = Path(__file__).resolve().parents[3] / "crypto-asm-staging/.lake/build/bin/crypto-asm-codegen"
+CODEGEN = ROOT / ".lake/build/bin/codec-asm-codegen"
 
-def build_program(args, name, executable="crypto-asm-codegen", group=""):
+def build_program(args, name, executable="codec-asm-codegen", group=""):
     out = ROOT / "tests/native" / "build" / group / name
     out.mkdir(parents=True, exist_ok=True)
     generator = CODEGEN
