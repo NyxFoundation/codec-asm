@@ -1,0 +1,38 @@
+name = "codec-asm"
+version = "0.1.0"
+defaultTargets = ["CodecAsm", "CodecAsmAsm", "codec-asm-tests", "codec-asm-kraken-smoke", "CodecAsm.Tests.Axioms"]
+
+# LeanAsm, pinned at the same revision as p2p-asm: the frozen RV64 model consumed by the proof assets.
+[[require]]
+name = "LeanAsm"
+git = "https://github.com/NyxFoundation/LeanAsm"
+rev = "f8be877a3018dd4338589a00f41d76d1b36a1876"
+
+# kraken, pinned at the same commit as goldilocks-asm: the x86-64 semantics, the proof automation and the printer.
+# Only modules that build with Lean v4.35.0 are imported.
+[[require]]
+name = "Kraken"
+git = "https://github.com/AeneasVerif/kraken"
+rev = "58b530af382b0739e72531ff0a153f284b792873"
+
+# Spec, proofs, ISA model and codegen plumbing live under lean/ (module roots relative to srcDir).
+[[lean_lib]]
+name = "CodecAsm"
+srcDir = "lean"
+globs = ["CodecAsm.Spec.*", "CodecAsm.Rv64.*", "CodecAsm.Refinement.*", "CodecAsm.Codegen.*", "CodecAsm.Tests.*"]
+
+# LeanAsm-based ASM leaves live under asm/rv64/.
+[[lean_lib]]
+name = "CodecAsmAsm"
+srcDir = "asm/rv64"
+globs = ["CodecAsm.Asm.*"]
+
+[[lean_exe]]
+name = "codec-asm-tests"
+srcDir = "lean"
+root = "CodecAsm.Tests.Main"
+
+[[lean_exe]]
+name = "codec-asm-kraken-smoke"
+srcDir = "lean"
+root = "CodecAsm.Tests.KrakenSmoke"
