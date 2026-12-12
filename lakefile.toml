@@ -33,6 +33,11 @@ srcDir = "lean"
 root = "CodecAsm.Tests.Main"
 
 [[lean_exe]]
+name = "codec-asm-codegen"
+srcDir = "lean"
+root = "CodecAsm.Codegen.Cli"
+
+[[lean_exe]]
 name = "codec-asm-kraken-smoke"
 srcDir = "lean"
 root = "CodecAsm.Tests.KrakenSmoke"
