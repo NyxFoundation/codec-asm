@@ -91,3 +91,7 @@ def main (args : List String) : IO UInt32 :=
   | _ => do (← IO.getStderr).putStrLn usage; return 2
 
 end CodecAsm.Codegen
+
+-- Lake executables resolve the entry point at the root of the root module;
+-- a namespaced `main` would leave the CLI as the bare Lean frontend.
+def main (args : List String) : IO UInt32 := CodecAsm.Codegen.main args

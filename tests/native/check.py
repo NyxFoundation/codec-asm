@@ -79,8 +79,7 @@ def run_probe(args, out, source, expected):
 def check_case(args, name, a, b, out, expected):
     output = run_probe(args, out, driver(a, b), expected)
     result = (a + b) & MASK if name == "add" else min(a, b)
-    generator = ROOT / ".lake/packages/crypto-asm/.lake/build/bin/crypto-asm-codegen" if Path(".lake/packages/crypto-asm").exists() else Path(__file__).resolve().parents[3].joinpath("crypto-asm-staging/.lake/build/bin/crypto-asm-codegen")
-    model = bytes.fromhex(run([str(generator), "eval", name, str(a), str(b)]).strip())
+    model = bytes.fromhex(run([str(CODEGEN), "eval", name, str(a), str(b)]).strip())
     reference = struct.pack("<QQQ", result, b, 0x11223344)
     if output != reference or model != reference:
         raise AssertionError(f"RV64/model/reference or preserved registers differ for {name}: {a}, {b}")
