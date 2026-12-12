@@ -26,7 +26,7 @@ and protobuf contracts) that the sibling repositories refine against.
 
 Provenance: assets extracted from [NyxFoundation/p2p-asm](https://github.com/NyxFoundation/p2p-asm)
 (see `LICENSES/` for upstream licenses). Family standard:
-`NyxFoundation/verity@<pinned-sha>/docs/asm-standard/ARCHITECTURE.md` (README updates once placed).
+[`NyxFoundation/verity@d67f082/docs/asm-standard/ARCHITECTURE.md`](https://github.com/NyxFoundation/verity/blob/d67f082ae2f85d1c557bab1e9ed39f13aea9a5f7/docs/asm-standard/ARCHITECTURE.md) (README updates once placed).
 
 ## Build
 
