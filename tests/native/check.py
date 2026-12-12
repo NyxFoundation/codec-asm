@@ -86,6 +86,8 @@ def check_case(args, name, a, b, out, expected):
 
 
 def main():
+    subprocess.run(["lake", "build", "codec-asm-codegen"], cwd=ROOT, check=True,
+                   capture_output=True, timeout=1800)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--qemu", default=os.environ.get("QEMU_RISCV64", "qemu-riscv64"))
     parser.add_argument("--prefix", default="riscv64-unknown-elf-")
