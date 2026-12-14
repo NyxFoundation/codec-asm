@@ -101,9 +101,8 @@ private def readHeader : SAsm.Stmt :=
   sequence [
     .block [.ADDI .x24 .x12 0, .ADD .x25 .x12 .x13, .ADDI .x26 .x14 0,
             .ANDI .x28 .x0 0, .ANDI .x29 .x0 0, .ANDI .x31 .x0 0],
-    .ite (.geu .x24 .x25) (poison 1) empty,
-    .ite (.ne .x29 .x0) empty
-      (sequence [
+    .ite (.geu .x24 .x25) empty (sequence [
+
         .block [.LBU .x5 .x24 0, .ADDI .x24 .x24 1, .SRLI .x31 .x5 7, .ANDI .x28 .x5 127],
         sequence ((List.range 4).map (fun k => headerStage (k + 1))),
         .ite (.ne .x31 .x0) (poison 1) empty])]
@@ -223,9 +222,8 @@ private def copySection : SAsm.Stmt :=
 shared copy section. -/
 private def decodeBody : SAsm.Stmt :=
   sequence [
-    .ite (.geu .x24 .x25) (poison 1) empty,
-    .ite (.ne .x29 .x0) empty
-      (sequence [
+    .ite (.geu .x24 .x25) empty (sequence [
+
         .block [.LBU .x30 .x24 0, .ADDI .x24 .x24 1, .ANDI .x31 .x30 3],
         .ite (.eq .x31 .x0) decodeLiteralLength empty,
         .ite (.ne .x31 .x0) decodeCopyLength empty,
