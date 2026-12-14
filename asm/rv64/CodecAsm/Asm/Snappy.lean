@@ -1,5 +1,6 @@
 import CodecAsm.Asm.Basic
 import CodecAsm.Asm.Crypto.Util
+import CodecAsm.Rv64.SAsm
 
 /-! Snappy block format leaves (RV64IM), the wire compression of the
 `ssz_snappy` topics. `snappyDecode` accepts the full block grammar: a
@@ -142,51 +143,52 @@ private def decodeLiteralLength : SAsm.Stmt :=
     (literalForm 63 4),
     .ite (.ne .x29 .x0) empty (.ite (.ltu .x6 .x27) (poison 7) empty)]
 
-/-- Copy operand resolution for operations 1/2/3: `x27` = run length,
-`x28` = back reference (the stored value carries `offset - 1`). Error 1
-on operand underflow; every branch re-checks its operand bytes against
-the remaining input. -/
+/-- Copy operand resolution for operations 1/2/3 as a nested decision tree:
+the flat sibling chains fall through from one branch into the next check's
+stale constant comparison. `x27` = run length, `x28` = back reference (the
+stored value carries `offset - 1`). Error 1 on operand underflow. -/
+private def copyOps (op1 op2 : Reg) : SAsm.Stmt :=
+  .ite (.eq .x31 op1)
+    (.block [.ANDI .x27 .x7 7, .ADDI .x27 .x27 4,
+             .SRLI .x28 .x7 5, .SLLI .x28 .x28 8,
+             .LBU .x5 .x24 0, .ADD .x28 .x28 .x5,
+             .ADDI .x28 .x28 1, .ADDI .x24 .x24 1])
+    (.ite (.eq .x31 op2)
+      (.block [.ANDI .x27 .x7 63, .ADDI .x27 .x27 1,
+               .LBU .x5 .x24 0, .LBU .x30 .x24 1,
+               .SLLI .x30 .x30 8, .OR .x30 .x30 .x5,
+               .ADDI .x30 .x30 1, .ADDI .x28 .x30 0,
+               .ADDI .x24 .x24 2])
+      (.block [.ANDI .x27 .x7 63, .ADDI .x27 .x27 1,
+               .LBU .x5 .x24 0, .LBU .x30 .x24 1,
+               .SLLI .x30 .x30 8, .OR .x30 .x30 .x5,
+               .LBU .x5 .x24 2, .SLLI .x5 .x5 16, .OR .x30 .x30 .x5,
+               .LBU .x5 .x24 3, .SLLI .x5 .x5 24, .OR .x30 .x30 .x5,
+               .ADDI .x30 .x30 1, .ADDI .x28 .x30 0,
+               .ADDI .x24 .x24 4]))
+
+/-- The operand-byte bound shared by every copy form: reads [x5 = remaining]. -/
+private def copyBound (needed : Reg) (code : Nat) : SAsm.Stmt :=
+  .ite (.ltu .x5 needed) (poison code) empty
+
+/-- Copy operand resolution: the tag `x30`, form `x7` and op `x31` have
+been read; each branch re-checks its operand bytes against the remaining
+input and skips the poison when the bounds hold. -/
 private def decodeCopyLength : SAsm.Stmt :=
   sequence [
-    .block [.SRLI .x7 .x30 2, .ADDI .x28 .x0 1, .ADDI .x30 .x0 2],
-    .ite (.eq .x31 .x28)
-      (sequence [
-        .block [.SUB .x5 .x25 .x24, .ADDI .x30 .x0 1],
-        .ite (.ltu .x5 .x30) (poison 1) empty,
-        .ite (.ne .x29 .x0) empty
-          (sequence [.block [.ANDI .x27 .x7 7, .ADDI .x27 .x27 4,
-                             .SRLI .x28 .x7 5, .SLLI .x28 .x28 8,
-                             .LBU .x5 .x24 0, .ADD .x28 .x28 .x5,
-                             .ADDI .x28 .x28 1, .ADDI .x24 .x24 1]])])
-      empty,
+    .block [.SRLI .x7 .x30 2, .SUB .x5 .x25 .x24],
+    .block [.ADDI .x30 .x0 1],
     .ite (.eq .x31 .x30)
+      (copyBound .x30 1)
       (sequence [
-        .block [.SUB .x5 .x25 .x24, .ADDI .x30 .x0 2],
-        .ite (.ltu .x5 .x30) (poison 1) empty,
-        .ite (.ne .x29 .x0) empty
-          (sequence [.block [.ANDI .x27 .x7 63, .ADDI .x27 .x27 1,
-                             .LBU .x5 .x24 0, .LBU .x30 .x24 1,
-                             .SLLI .x30 .x30 8, .OR .x30 .x30 .x5,
-                             .ADDI .x30 .x30 1, .ADDI .x28 .x30 0,
-                             .ADDI .x24 .x24 2]])])
-      empty,
-    .block [.ADDI .x30 .x0 3],
-    .ite (.eq .x31 .x30)
-      (sequence [
-        .block [.SUB .x5 .x25 .x24, .ADDI .x30 .x0 4],
-        .ite (.ltu .x5 .x30) (poison 1) empty,
-        .ite (.ne .x29 .x0) empty
-          (sequence [.block [.ANDI .x27 .x7 63, .ADDI .x27 .x27 1,
-                             .LBU .x5 .x24 0, .LBU .x30 .x24 1,
-                             .SLLI .x30 .x30 8, .OR .x30 .x30 .x5,
-                             .LBU .x5 .x24 2, .SLLI .x5 .x5 16, .OR .x30 .x30 .x5,
-                             .LBU .x5 .x24 3, .SLLI .x5 .x5 24, .OR .x30 .x30 .x5,
-                             .ADDI .x30 .x30 1, .ADDI .x28 .x30 0,
-                             .ADDI .x24 .x24 4]])])
-      empty]
+        .block [.ADDI .x30 .x0 2],
+        .ite (.eq .x31 .x30)
+          (copyBound .x30 1)
+          (.block [.ADDI .x30 .x0 4]),
+        .ite (.ne .x29 .x0) (poison 1) empty,
+        copyOps .x31 .x30]),
+    .ite (.ne .x29 .x0) (poison 1) empty]
 
-/-- The literal-input copy loop: budget `x6` and run length `x7` both
-walk to zero. -/
 private def literalLoop : SAsm.Stmt :=
   .loop (.ne .x7 .x0)
     (.block [.LBU .x5 .x24 0, .SB .x26 .x5 0,
