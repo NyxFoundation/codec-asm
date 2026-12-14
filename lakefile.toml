@@ -1,6 +1,6 @@
 name = "codec-asm"
 version = "0.1.0"
-defaultTargets = ["CodecAsm", "CodecAsmAsm", "codec-asm-tests", "codec-asm-kraken-smoke", "CodecAsm.Tests.Axioms"]
+defaultTargets = ["CodecAsm", "CodecAsmAsm", "codec-asm-tests", "codec-asm-kraken-smoke", "codec-asm-snappy-probe", "CodecAsm.Tests.Axioms"]
 
 # LeanAsm, pinned at the same revision as p2p-asm: the frozen RV64 model consumed by the proof assets.
 [[require]]
@@ -41,3 +41,8 @@ root = "CodecAsm.Codegen.Cli"
 name = "codec-asm-kraken-smoke"
 srcDir = "lean"
 root = "CodecAsm.Tests.KrakenSmoke"
+
+[[lean_exe]]
+name = "codec-asm-snappy-probe"
+srcDir = "lean"
+root = "CodecAsm.Tests.Snappy"
