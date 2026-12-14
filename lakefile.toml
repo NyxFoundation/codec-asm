@@ -1,5 +1,7 @@
 name = "codec-asm"
 version = "0.1.0"
+# Lake test resolves Lean names, so escape the hyphenated executable name.
+testDriver = "«codec-asm-tests»"
 defaultTargets = ["CodecAsm", "CodecAsmAsm", "codec-asm-tests", "codec-asm-kraken-smoke", "codec-asm-snappy-probe", "CodecAsm.Tests.Axioms"]
 
 # LeanAsm, pinned at the same revision as p2p-asm: the frozen RV64 model consumed by the proof assets.
