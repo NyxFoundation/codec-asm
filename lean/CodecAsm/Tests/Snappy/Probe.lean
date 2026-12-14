@@ -1,3 +1,4 @@
+import Lean
 import CodecAsm.Asm.Snappy
 import CodecAsm.Codegen.Assembly
 import CodecAsm.Rv64.Execution
@@ -11,32 +12,51 @@ stops at the `x1` return sentinel 0x80000 outside the code image. -/
 namespace CodecAsm.Tests.Snappy
 
 open CodecAsm.Asm.Snappy CodecAsm.Asm CodecAsm.Rv64
-open LeanAsm.Rv64 (Image runUntil)
+open LeanAsm.Rv64 (Image)
 
-def code : String → SAsm.Stmt
-  | "snappy-decode" => snappyDecode
-  | "snappy-encode" => snappyEncode
-  | _ => .block []
+def code : String → IO SAsm.Stmt
+  | "snappy-decode" => pure snappyDecode
+  | "snappy-encode" => pure snappyEncode
+  | _ => throw (IO.userError "unknown Snappy routine")
+
+private def runCovered (image : Image) (initial : State) :
+    IO (State × Nat × Array Nat) := do
+  unless image.valid initial.memory do
+    throw (IO.userError "invalid Snappy program image")
+  let rec loop (fuel steps : Nat) (state : State) (visited : Array Bool) :
+      IO (State × Nat × Array Nat) := do
+    if state.pc == 0x80000 then
+      return (state, steps, (List.range visited.size).filterMap
+        (fun i => if visited[i]! then some i else none) |>.toArray)
+    match fuel with
+    | 0 => throw (IO.userError "Snappy execution budget exhausted")
+    | fuel + 1 =>
+      let index := (state.pc.toNat - image.base.toNat) / 4
+      let .ok next := step image state
+        | throw (IO.userError "Snappy model trapped")
+      loop fuel (steps + 1) next (visited.set! index true)
+  loop 100000000 0 initial (Array.replicate image.code.size false)
 
 def probe (kind : String) (dir : System.FilePath) : IO Unit := do
   let c ← loadCase dir
-  let stmt := code kind
+  let stmt ← code kind
   let .ok lowered := stmt.lower | throw (IO.userError "SAsm validation")
   let .ok bytes := encodeProgram lowered
     | throw (IO.userError "encode failed")
   IO.FS.writeFile (dir / "protocol.S") (CodecAsm.Codegen.assembly lowered)
   IO.FS.writeBinFile (dir / "encoded.bin") bytes
   let image : Image := { base := 0x10000, code := lowered }
-  match runUntil image 0x80000 (100000000) c.start with
-  | .ok done =>
-    IO.FS.writeBinFile (dir / "case-0" / "after.bin") (snapshot done.state)
-    IO.FS.writeFile (dir / "case-0" / "steps.txt") s!"{done.steps}\n"
-    IO.println s!"{kind}: {lowered.size} ins, {done.steps} steps x8 {done.state.regs[8]}"
-  | .error err => throw (IO.userError s!"execution: {repr err}")
+  let (state, steps, visited) ← runCovered image c.start
+  IO.FS.writeBinFile (dir / "case-0" / "after.bin") (snapshot state)
+  IO.FS.writeFile (dir / "case-0" / "steps.txt") s!"{steps}\n"
+  let coverage := Lean.Json.mkObj [
+    ("instructions", Lean.toJson lowered.size), ("visited", Lean.toJson visited)]
+  IO.FS.writeFile (dir / "case-0" / "coverage.json") coverage.compress
+  IO.println s!"{kind}: {lowered.size} instructions, {steps} steps"
 
 def traceRun (kind : String) (dir : System.FilePath) : IO Unit := do
   let c ← loadCase dir
-  let stmt := code kind
+  let stmt ← code kind
   let .ok lowered := stmt.lower | throw (IO.userError "SAsm validation")
   let image : Image := { base := 0x10000, code := lowered }
   let rec walk : Nat → LeanAsm.Rv64.State → IO Unit

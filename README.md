@@ -30,6 +30,38 @@ Provenance: assets extracted from [NyxFoundation/p2p-asm](https://github.com/Nyx
 
 ## Build
 
+### Snappy block codec
+
+`CodecAsm.Asm.Snappy.snappyDecode` and `snappyEncode` emit RV64IM leaves
+for Snappy blocks. Encoding uses one literal; decoding supports all copy
+and literal forms, overlapping copies and Go-compatible length headers.
+These new leaves have differential tests; their proofs are deferred.
+
+Install Lean/Lake using `lean-toolchain`, Go 1.26 or newer,
+`riscv64-unknown-elf-{as,ld,objcopy}` and `qemu-riscv64`, all on `PATH`.
+From a clean checkout, run:
+
+```sh
+python3 tests/native/snappy.py
+```
+
+The harness builds its probe and the pinned `github.com/golang/snappy`
+v0.0.4 oracle, compares complete registers and guarded memory snapshots,
+checks GNU instruction bytes and executes both GNU and Lean encodings in
+QEMU. It also decodes actual ASM encoder output with Go. Results, step
+counts and instruction coverage are in `.lake/build/native/snappy/report.json`.
+Use `--filter go-1` for the original one-byte decode regression.
+
+The six argument registers carry metadata, input and output pointer/length
+pairs. Metadata stores three LE64 words: status, written, consumed.
+Buffers and the 112-byte stack frame must be mapped and disjoint. On an
+error, counts are zero; output may contain a decoded prefix and must be
+discarded. A short or wrapping metadata region is never written and
+returns 4 in a0. The full ABI and status codes are documented in
+`asm/rv64/CodecAsm/Asm/Snappy.lean`.
+
+### Existing codec and proof checks
+
 ```sh
 lake build
 lake exe codec-asm-tests
