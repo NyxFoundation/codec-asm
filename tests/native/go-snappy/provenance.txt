@@ -1,0 +1,1 @@
+golang/snappy test oracle: github.com/golang/snappy v0.0.4
